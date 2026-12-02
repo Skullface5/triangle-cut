@@ -1,0 +1,66 @@
+name: Render The Locked Doors
+on:
+  workflow_dispatch: {}
+jobs:
+  frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [0,1,2,3,4,5,6,7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: fonts
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+          sudo mkdir -p /usr/share/fonts/TTF
+          sudo ln -sf /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf /usr/share/fonts/TTF/DejaVuSans.ttf
+          sudo ln -sf /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf /usr/share/fonts/TTF/DejaVuSansMono.ttf
+          sudo ln -sf /usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf /usr/share/fonts/TTF/DejaVuSerif.ttf
+      - name: build
+        run: node build.mjs pieces/triangle --src animate-src
+      - name: render shard
+        run: |
+          N=2311; PER=$(( (N + 7) / 8 ))
+          FROM=$(( ${{ matrix.shard }} * PER )); TO=$(( FROM + PER - 1 ))
+          if [ $TO -gt $((N-1)) ]; then TO=$((N-1)); fi
+          echo "shard ${{ matrix.shard }}: $FROM..$TO"
+          node render.mjs pieces/triangle --frames --from $FROM --to $TO --out frames
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frames-${{ matrix.shard }}
+          path: frames/*.png
+          retention-days: 3
+  encode:
+    needs: frames
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frames-*
+          path: frames
+          merge-multiple: true
+      - name: check frames
+        run: |
+          N=$(ls frames/f*.png | wc -l); echo "frames: $N of 2311"; if [ "$N" != "2311" ]; then exit 1; fi
+      - name: encode + mux
+        run: |
+          ffmpeg -y -v error -framerate 24 -i frames/f%04d.png -c:v libx264 -crf 18 -preset medium -pix_fmt yuv420p -movflags +faststart silent.mp4
+          ffmpeg -y -v error -i silent.mp4 -i voice/voice.mp3 -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart final.mp4
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 final.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: triangle-final
+          path: final.mp4
+          retention-days: 7

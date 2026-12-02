@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Locked Doors</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1714; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { max-width: 100vw; max-height: 100vh; width: auto; height: auto; display: block; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+"use strict";
+// THE LOCKED DOORS - Triangle Shirtwaist fire, 1911. 96.27 s @ 24 fps, 9:16. Beat-cut to the VO sentence times.
+const FORMATS = { '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] };
+const FORMAT = new URLSearchParams(location.search).get('format') || '9:16';
+const FPS = 24, [W, H] = FORMATS[FORMAT];
+{ const cv = document.getElementById('c'); cv.width = W; cv.height = H; }
+const BPM = typeof BEATS !== 'undefined' ? BEATS.bpm : 120, GRID0 = typeof BEATS !== 'undefined' ? BEATS.offset : 0;
+const BEAT = 60 / BPM, E8 = BEAT / 2, E16 = BEAT / 4;
+const DURATION = 96.267;
+const NFRAMES = Math.round(DURATION * FPS);
+const LOOP_T = NFRAMES / FPS;
+const SAFE = { '9:16': { top: 240, bottom: 420, right: 140 }, '4:5': { top: 80, bottom: 160, right: 60 }, '1:1': { top: 60, bottom: 110, right: 60 }, '16:9': { top: 60, bottom: 110, right: 60 } }[FORMAT];
+const HAND = '"Ink Free", "Segoe Print", "Bradley Hand", "Chalkboard SE", "Comic Sans MS", "Comic Neue", cursive';
+const CX = (W - SAFE.right) / 2;
+const onBeat = (t) => +(GRID0 + Math.round((t - GRID0) / E8) * E8).toFixed(4);
+
+const BEATS_T = [0.0, 3.02, 7.75, 11.0, 19.35, 23.64, 25.93, 28.33, 30.96, 36.34, 38.32, 43.91, 48.43, 51.82, 55.21, 57.08, 64.58, 74.21, 78.03, 87.98, 92.52];
+const SCENE_LIST = ["locked", "crowd", "manhattan", "floor", "strike", "refuse", "closing", "ignite", "spread", "run", "bolted", "jam", "elevator", "escape", "windows", "fireproof", "funnel", "bolt", "code", "pushbar", "court"];
+const SCENE = {
+  locked: () => sLocked(),
+  crowd: () => sCrowd(),
+  manhattan: () => sManhattan(),
+  floor: () => sFloor(),
+  strike: () => sStrike(),
+  refuse: () => sRefuse(),
+  closing: () => sClosing(),
+  ignite: () => sIgnite(),
+  spread: () => sSpread(),
+  run: () => sRun(),
+  bolted: () => sBolted(),
+  jam: () => sJam(),
+  elevator: () => sElevator(),
+  escape: () => sEscape(),
+  windows: () => sWindows(),
+  fireproof: () => sFireproof(),
+  funnel: () => sFunnel(),
+  bolt: () => sBolt(),
+  code: () => sCode(),
+  pushbar: () => sPushbar(),
+  court: () => sCourt(),
+};
+const ERA_LIST = BEATS_T.map((t0, i) => [t0, i + 1 < BEATS_T.length ? BEATS_T[i + 1] : DURATION, SCENE[SCENE_LIST[i]]]);
+const SHOTS = BEATS_T.map((t0, i) => [SCENE_LIST[i], i, t0, ERA_LIST[i][1], SCENE_LIST[i]]);
+
+const TIMELINE = {
+  width: W, height: H, fps: FPS, bpm: BPM, gridOffset: GRID0, duration: DURATION, frames: NFRAMES, loop: LOOP_T, safe: SAFE, aspect: FORMAT,
+  format: 'beat-cut',
+  shots: SHOTS.map(([key, era, t0, t1, title], i) => ({ id: i + 1, key, era, t0, t1, title })),
+  cuts: BEATS_T.slice(1),
+  morphs: [],
+  cues: { fire: 28.33, boom: 51.82, code: 78.03 },
+  acts: [
+    { name: '1 The locked floor', role: 'build', t0: 0.0, t1: 36.34 },
+    { name: '2 The fire', role: 'peak', t0: 36.34, t1: 64.58 },
+    { name: '3 The reason', role: 'turn', t0: 64.58, t1: 78.03 },
+    { name: '4 The law', role: 'gift', t0: 78.03, t1: DURATION },
+  ],
+  board: [
+    { t: 2.0, title: 'the doors are locked', sound: 'low drone', next: 'the floor' },
+    { t: 30.0, title: 'the scrap bin ignites', sound: 'spark', next: 'the stairs' },
+    { t: 50.0, title: 'the fire escape', sound: 'metal groan', next: 'the windows' },
+    { t: 74.0, title: 'one locked door', sound: 'a ticking clock', next: 'the law' },
+  ],
+  narration: [],
+};
+window.TIMELINE = TIMELINE;

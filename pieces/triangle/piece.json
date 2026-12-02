@@ -1,0 +1,22 @@
+{
+  "name": "triangle",
+  "title": "The Locked Doors",
+  "format": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 24,
+    "bpm": 120,
+    "duration": 96.267,
+    "frames": 2311
+  },
+  "storyFormat": "beat-cut",
+  "style": "cut-paper",
+  "review": {
+    "safe": {
+      "top": 240,
+      "bottom": 420,
+      "right": 140
+    },
+    "refs": {}
+  }
+}
